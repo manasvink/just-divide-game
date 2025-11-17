@@ -32,9 +32,11 @@
         .game-wrapper {
             display: flex;
             gap: 40px;
+            flex-wrap: wrap;
         }
         .left-panel {
             flex: 1;
+            min-width: 300px;
         }
         .right-panel {
             width: 250px;
@@ -47,20 +49,23 @@
             gap: 8px;
             padding: 12px;
             margin-bottom: 30px;
+            position: relative;
         }
         .cell {
             aspect-ratio: 1;
-            background: rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.2);
             border: 2px solid white;
             border-radius: 8px;
             position: relative;
-            cursor: grab;
+            min-height: 60px;
         }
-        .cell:active { cursor: grabbing; }
         .tile {
             position: absolute;
             width: 90%;
             height: 90%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
             border-radius: 8px;
             display: flex;
             align-items: center;
@@ -70,10 +75,10 @@
             color: white;
             cursor: grab;
             user-select: none;
-            transition: transform 0.1s;
             box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            touch-action: none;
         }
-        .tile:active { cursor: grabbing; transform: scale(0.95); }
+        .tile:active { cursor: grabbing; }
         .tile.red { background: #FF6B6B; }
         .tile.pink { background: #FFB3BA; }
         .tile.purple { background: #FF99CC; }
@@ -153,6 +158,7 @@
             font-weight: bold;
             cursor: pointer;
             transition: all 0.3s;
+            font-size: 14px;
         }
         .btn-restart {
             background: #2dd4c4;
@@ -216,9 +222,8 @@
                 </div>
                 
                 <div class="buttons">
-                    <button class="btn-restart" onclick="restartGame()">Restart (R)</button>
-                    <button class="btn-undo" id="undo-btn" onclick="undoMove()">Undo (Z)</button>
-                    <button class="btn-trash" id="trash-btn" onclick="trashTile()">Trash</button>
+                    <button class="btn-restart" onclick="restartGame()">Restart</button>
+                    <button class="btn-undo" onclick="undoMove()">Undo</button>
                 </div>
             </div>
         </div>
@@ -231,12 +236,12 @@
             upcomingTiles: [],
             keepTile: null,
             score: 0,
-            level: 1,
             bestScore: localStorage.getItem('bestScore') || 0,
             trashUses: 3,
             history: [],
-            draggingTile: null,
-            dragFromCell: null
+            draggedTile: null,
+            dragFromPos: null,
+            offset: { x: 0, y: 0 }
         };
 
         function initGame() {
@@ -244,9 +249,16 @@
             gameState.upcomingTiles = generateTiles(3);
             gameState.keepTile = null;
             gameState.score = 0;
-            gameState.level = 1;
             gameState.trashUses = 3;
             gameState.history = [];
+            
+            // Place initial tiles
+            placeTile(0, 0, { value: 2, color: 'red' });
+            placeTile(0, 1, { value: 4, color: 'pink' });
+            placeTile(1, 1, { value: 8, color: 'purple' });
+            placeTile(2, 3, { value: 3, color: 'blue' });
+            placeTile(3, 2, { value: 6, color: 'orange' });
+            
             render();
         }
 
@@ -259,6 +271,10 @@
                 });
             }
             return tiles;
+        }
+
+        function placeTile(row, col, tile) {
+            gameState.grid[row][col] = tile;
         }
 
         function render() {
@@ -275,50 +291,83 @@
                     const cell = document.createElement('div');
                     cell.className = 'cell';
                     cell.id = `cell-${i}-${j}`;
-                    cell.ondrop = (e) => dropTile(e, i, j);
-                    cell.ondragover = (e) => e.preventDefault();
                     
                     if (gameState.grid[i][j]) {
-                        const tile = createTileEl(gameState.grid[i][j], i, j);
-                        cell.appendChild(tile);
+                        const tile = gameState.grid[i][j];
+                        const tileEl = document.createElement('div');
+                        tileEl.className = `tile ${tile.color}`;
+                        tileEl.textContent = tile.value;
+                        tileEl.id = `tile-${i}-${j}`;
+                        
+                        // Mouse events
+                        tileEl.onmousedown = (e) => startDrag(e, i, j);
+                        
+                        // Touch events
+                        tileEl.ontouchstart = (e) => startDrag(e, i, j);
+                        
+                        cell.appendChild(tileEl);
                     }
                     gridEl.appendChild(cell);
                 }
             }
         }
 
-        function createTileEl(tile, row, col) {
-            const el = document.createElement('div');
-            el.className = `tile ${tile.color}`;
-            el.textContent = tile.value;
-            el.draggable = true;
-            el.ondragstart = (e) => {
-                gameState.draggingTile = tile;
-                gameState.dragFromCell = [row, col];
-            };
-            el.ondragend = () => {
-                gameState.draggingTile = null;
-                gameState.dragFromCell = null;
-            };
-            return el;
+        function startDrag(e, row, col) {
+            gameState.draggedTile = gameState.grid[row][col];
+            gameState.dragFromPos = [row, col];
+            
+            if (e.type.includes('mouse')) {
+                document.onmousemove = (ev) => moveDrag(ev);
+                document.onmouseup = () => endDrag();
+            } else {
+                document.ontouchmove = (ev) => moveDrag(ev);
+                document.ontouchend = () => endDrag();
+            }
         }
 
-        function dropTile(e, row, col) {
-            e.preventDefault();
-            if (!gameState.draggingTile) return;
+        function moveDrag(e) {
+            // Optional: add visual feedback during drag
+        }
+
+        function endDrag() {
+            const gridEl = document.getElementById('grid');
+            const rect = gridEl.getBoundingClientRect();
             
-            if (gameState.grid[row][col] === null) {
-                gameState.history.push(JSON.parse(JSON.stringify(gameState.grid)));
-                gameState.grid[row][col] = gameState.draggingTile;
-                if (gameState.dragFromCell) {
-                    gameState.grid[gameState.dragFromCell[0]][gameState.dragFromCell[1]] = null;
-                }
-                checkMerges();
-                generateNextTile();
-                render();
+            let x, y;
+            if (event.type.includes('touch')) {
+                x = event.changedTouches[0].clientX;
+                y = event.changedTouches[0].clientY;
+            } else {
+                x = event.clientX;
+                y = event.clientY;
             }
-            gameState.draggingTile = null;
-            gameState.dragFromCell = null;
+            
+            const cellSize = rect.width / 4;
+            let targetCol = Math.floor((x - rect.left) / cellSize);
+            let targetRow = Math.floor((y - rect.top) / cellSize);
+            
+            if (targetRow >= 0 && targetRow < 4 && targetCol >= 0 && targetCol < 4) {
+                if (gameState.grid[targetRow][targetCol] === null) {
+                    // Save history
+                    gameState.history.push(JSON.parse(JSON.stringify(gameState.grid)));
+                    
+                    // Move tile
+                    gameState.grid[targetRow][targetCol] = gameState.draggedTile;
+                    gameState.grid[gameState.dragFromPos[0]][gameState.dragFromPos[1]] = null;
+                    
+                    // Check merges
+                    checkMerges();
+                    
+                    render();
+                }
+            }
+            
+            gameState.draggedTile = null;
+            gameState.dragFromPos = null;
+            document.onmousemove = null;
+            document.onmouseup = null;
+            document.ontouchmove = null;
+            document.ontouchend = null;
         }
 
         function checkMerges() {
@@ -357,12 +406,6 @@
             }
         }
 
-        function generateNextTile() {
-            if (gameState.upcomingTiles.length < 3) {
-                gameState.upcomingTiles.push(...generateTiles(1));
-            }
-        }
-
         function renderSlots() {
             const keepSlot = document.getElementById('keep-slot');
             keepSlot.innerHTML = gameState.keepTile ? 
@@ -373,7 +416,6 @@
                 `<div class="tile-in-slot ${gameState.upcomingTiles[0].color}">${gameState.upcomingTiles[0].value}</div>` : '';
             
             document.getElementById('trash-uses').textContent = `Uses: ${gameState.trashUses}`;
-            document.getElementById('trash-btn').disabled = gameState.trashUses === 0;
         }
 
         function updateStats() {
@@ -393,26 +435,19 @@
             }
         }
 
-        function trashTile() {
-            if (gameState.upcomingTiles.length > 0 && gameState.trashUses > 0) {
-                gameState.upcomingTiles.shift();
-                gameState.upcomingTiles.push(...generateTiles(1));
-                gameState.trashUses--;
-                render();
-            }
-        }
-
         function restartGame() {
-            if (confirm('Restart game? Your current score will be saved as best if it\'s higher.')) {
+            if (confirm('Restart game?')) {
                 initGame();
             }
         }
 
+        // Keyboard shortcuts
         document.addEventListener('keydown', (e) => {
             if (e.key === 'z' || e.key === 'Z') undoMove();
             if (e.key === 'r' || e.key === 'R') restartGame();
         });
 
+        // Start game
         initGame();
     </script>
 </body>
