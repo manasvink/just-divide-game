@@ -4,121 +4,416 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Just Divide - Kid Mode</title>
-    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.js"></script>
     <style>
-        * { margin: 0; padding: 0; }
-        body { background: #667eea; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-        #game { width: 100%; max-width: 1440px; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        #container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 30px;
+            max-width: 1000px;
+            width: 100%;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 32px;
+        }
+        .game-wrapper {
+            display: flex;
+            gap: 40px;
+        }
+        .left-panel {
+            flex: 1;
+        }
+        .right-panel {
+            width: 250px;
+        }
+        .grid {
+            background: #2dd4c4;
+            border-radius: 12px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            padding: 12px;
+            margin-bottom: 30px;
+        }
+        .cell {
+            aspect-ratio: 1;
+            background: rgba(255,255,255,0.3);
+            border: 2px solid white;
+            border-radius: 8px;
+            position: relative;
+            cursor: grab;
+        }
+        .cell:active { cursor: grabbing; }
+        .tile {
+            position: absolute;
+            width: 90%;
+            height: 90%;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            font-weight: bold;
+            color: white;
+            cursor: grab;
+            user-select: none;
+            transition: transform 0.1s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        .tile:active { cursor: grabbing; transform: scale(0.95); }
+        .tile.red { background: #FF6B6B; }
+        .tile.pink { background: #FFB3BA; }
+        .tile.purple { background: #FF99CC; }
+        .tile.blue { background: #6B9BFF; }
+        .tile.orange { background: #FF9900; }
+        
+        .stats {
+            background: #f5f5f5;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+        .stat-item {
+            font-size: 18px;
+            margin: 10px 0;
+            color: #333;
+        }
+        .stat-item span { font-weight: bold; color: #2dd4c4; }
+        
+        .slots {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .slot {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .slot-label {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+            font-size: 14px;
+        }
+        .slot-box {
+            width: 100%;
+            aspect-ratio: 1;
+            border: 3px dashed #999;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            min-height: 80px;
+            position: relative;
+        }
+        .slot-box.keep { border-color: #FFD700; background: rgba(255,215,0,0.1); }
+        .slot-box.upcoming { border-color: #0066FF; background: rgba(0,102,255,0.1); }
+        .slot-box.trash { border-color: #FF0000; background: rgba(255,0,0,0.1); }
+        
+        .tile-in-slot {
+            width: 80%;
+            height: 80%;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+        }
+        
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-restart {
+            background: #2dd4c4;
+            color: white;
+        }
+        .btn-restart:hover { background: #1ab8a8; }
+        .btn-undo {
+            background: #FFB3BA;
+            color: white;
+        }
+        .btn-undo:hover { background: #FF99AC; }
+        .btn-trash {
+            background: #FF6B6B;
+            color: white;
+        }
+        .btn-trash:hover { background: #FF5555; }
+        .btn-trash:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .trash-uses {
+            font-size: 12px;
+            color: #FF0000;
+            margin-top: 8px;
+            font-weight: bold;
+        }
     </style>
 </head>
 <body>
-    <div id="game"></div>
+    <div id="container">
+        <h1>Just Divide - Kid Mode</h1>
+        <div class="game-wrapper">
+            <div class="left-panel">
+                <div class="grid" id="grid"></div>
+                <div class="stats">
+                    <div class="stat-item">Score: <span id="score">0</span></div>
+                    <div class="stat-item">Level: <span id="level">1</span></div>
+                    <div class="stat-item">Best: <span id="best">0</span></div>
+                </div>
+            </div>
+            
+            <div class="right-panel">
+                <div class="slots">
+                    <div class="slot">
+                        <div class="slot-label">KEEP</div>
+                        <div class="slot-box keep" id="keep-slot"></div>
+                    </div>
+                    
+                    <div class="slot">
+                        <div class="slot-label">UPCOMING</div>
+                        <div class="slot-box upcoming" id="upcoming-slot"></div>
+                    </div>
+                    
+                    <div class="slot">
+                        <div class="slot-label">TRASH</div>
+                        <div class="slot-box trash" id="trash-slot">
+                            <div style="text-align: center;">
+                                <div style="font-size: 12px;">Trash</div>
+                                <div class="trash-uses" id="trash-uses">Uses: 3</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="buttons">
+                    <button class="btn-restart" onclick="restartGame()">Restart (R)</button>
+                    <button class="btn-undo" id="undo-btn" onclick="undoMove()">Undo (Z)</button>
+                    <button class="btn-trash" id="trash-btn" onclick="trashTile()">Trash</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
-        var config = {
-            type: Phaser.AUTO,
-            width: 1440,
-            height: 1024,
-            parent: 'game',
-            backgroundColor: '#f5f5f5',
-            scene: {
-                create: create
-            }
+        const COLORS = ['red', 'pink', 'purple', 'blue', 'orange'];
+        let gameState = {
+            grid: Array(4).fill(null).map(() => Array(4).fill(null)),
+            upcomingTiles: [],
+            keepTile: null,
+            score: 0,
+            level: 1,
+            bestScore: localStorage.getItem('bestScore') || 0,
+            trashUses: 3,
+            history: [],
+            draggingTile: null,
+            dragFromCell: null
         };
-        var game = new Phaser.Game(config);
-        
-        function create() {
-            // Draw background
-            var graphics = this.make.graphics({x: 0, y: 0, add: false});
-            graphics.fillStyle(0xf5f5f5);
-            graphics.fillRect(0, 0, 1440, 1024);
-            
-            // Header
-            graphics.fillStyle(0x333333);
-            graphics.fillRect(0, 0, 1440, 100);
-            graphics.generateTexture('bg', 1440, 1024);
-            graphics.destroy();
-            
-            this.add.image(0, 0, 'bg').setOrigin(0);
-            
-            // Title
-            this.add.text(720, 50, 'Just Divide - Kid Mode', {
-                fontSize: '32px',
-                fill: '#fff',
-                fontStyle: 'bold'
-            }).setOrigin(0.5);
-            
-            // GRID - Draw the 4x4 grid with teal background
-            graphics = this.make.graphics({x: 200, y: 200, add: true});
-            graphics.fillStyle(0x2dd4c4);
-            graphics.fillRect(0, 0, 500, 500);
-            graphics.lineStyle(3, 0xffffff);
-            
-            for(let i = 0; i < 5; i++) {
-                graphics.moveTo(i * 125, 0);
-                graphics.lineTo(i * 125, 500);
-                graphics.moveTo(0, i * 125);
-                graphics.lineTo(500, i * 125);
-            }
-            graphics.strokePath();
-            
-            // Draw 5 sample colored tiles on the grid
-            var colors = [0xFF6B6B, 0xFFB3BA, 0xFF99CC, 0x6B9BFF, 0xFF9900];
-            var nums = [2, 4, 8, 3, 6];
-            var positions = [[0,0], [0,1], [1,1], [2,3], [3,2]];
-            
-            positions.forEach((pos, idx) => {
-                var x = 200 + pos[1] * 125 + 62.5;
-                var y = 200 + pos[0] * 125 + 62.5;
-                
-                var circle = this.make.graphics({x: 0, y: 0, add: false});
-                circle.fillStyle(colors[idx]);
-                circle.fillCircle(x, y, 40);
-                circle.generateTexture('tile' + idx, 100, 100);
-                circle.destroy();
-                
-                this.add.image(x, y, 'tile' + idx);
-                this.add.text(x, y, nums[idx], {
-                    fontSize: '28px',
-                    fill: '#fff',
-                    fontStyle: 'bold'
-                }).setOrigin(0.5);
-            });
-            
-            // Left panel - Score
-            this.add.text(50, 750, 'Score: 0', {fontSize: '24px', fill: '#333'});
-            this.add.text(50, 820, 'Level: 1', {fontSize: '24px', fill: '#333'});
-            this.add.text(50, 890, 'Best: 0', {fontSize: '24px', fill: '#333'});
-            
-            // Right panel slots
-            var rightGraphics = this.make.graphics({x: 0, y: 0, add: true});
-            
-            // KEEP slot
-            rightGraphics.fillStyle(0xFFCC00);
-            rightGraphics.fillRect(1000, 200, 130, 130);
-            rightGraphics.lineStyle(3, 0xFF6B6B);
-            rightGraphics.strokeRect(1000, 200, 130, 130);
-            
-            // UPCOMING slot
-            rightGraphics.fillStyle(0x99CCFF);
-            rightGraphics.fillRect(1000, 420, 130, 130);
-            rightGraphics.lineStyle(3, 0x0066FF);
-            rightGraphics.strokeRect(1000, 420, 130, 130);
-            
-            // TRASH slot
-            rightGraphics.fillStyle(0xFF9999);
-            rightGraphics.fillRect(1000, 640, 130, 130);
-            rightGraphics.lineStyle(3, 0xFF0000);
-            rightGraphics.strokeRect(1000, 640, 130, 130);
-            
-            // Labels
-            this.add.text(1065, 160, 'KEEP', {fontSize: '18px', fill: '#333', fontStyle: 'bold'}).setOrigin(0.5);
-            this.add.text(1065, 380, 'UPCOMING', {fontSize: '18px', fill: '#333', fontStyle: 'bold'}).setOrigin(0.5);
-            this.add.text(1065, 600, 'TRASH', {fontSize: '18px', fill: '#333', fontStyle: 'bold'}).setOrigin(0.5);
-            
-            // Numbers
-            this.add.text(1065, 485, '7', {fontSize: '40px', fill: '#000', fontStyle: 'bold'}).setOrigin(0.5);
-            this.add.text(1065, 820, 'Uses: 3', {fontSize: '16px', fill: '#FF0000', fontStyle: 'bold'}).setOrigin(0.5);
+
+        function initGame() {
+            gameState.grid = Array(4).fill(null).map(() => Array(4).fill(null));
+            gameState.upcomingTiles = generateTiles(3);
+            gameState.keepTile = null;
+            gameState.score = 0;
+            gameState.level = 1;
+            gameState.trashUses = 3;
+            gameState.history = [];
+            render();
         }
+
+        function generateTiles(count) {
+            const tiles = [];
+            for (let i = 0; i < count; i++) {
+                tiles.push({
+                    value: Math.floor(Math.random() * 9) + 1,
+                    color: COLORS[Math.floor(Math.random() * COLORS.length)]
+                });
+            }
+            return tiles;
+        }
+
+        function render() {
+            renderGrid();
+            renderSlots();
+            updateStats();
+        }
+
+        function renderGrid() {
+            const gridEl = document.getElementById('grid');
+            gridEl.innerHTML = '';
+            for (let i = 0; i < 4; i++) {
+                for (let j = 0; j < 4; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.id = `cell-${i}-${j}`;
+                    cell.ondrop = (e) => dropTile(e, i, j);
+                    cell.ondragover = (e) => e.preventDefault();
+                    
+                    if (gameState.grid[i][j]) {
+                        const tile = createTileEl(gameState.grid[i][j], i, j);
+                        cell.appendChild(tile);
+                    }
+                    gridEl.appendChild(cell);
+                }
+            }
+        }
+
+        function createTileEl(tile, row, col) {
+            const el = document.createElement('div');
+            el.className = `tile ${tile.color}`;
+            el.textContent = tile.value;
+            el.draggable = true;
+            el.ondragstart = (e) => {
+                gameState.draggingTile = tile;
+                gameState.dragFromCell = [row, col];
+            };
+            el.ondragend = () => {
+                gameState.draggingTile = null;
+                gameState.dragFromCell = null;
+            };
+            return el;
+        }
+
+        function dropTile(e, row, col) {
+            e.preventDefault();
+            if (!gameState.draggingTile) return;
+            
+            if (gameState.grid[row][col] === null) {
+                gameState.history.push(JSON.parse(JSON.stringify(gameState.grid)));
+                gameState.grid[row][col] = gameState.draggingTile;
+                if (gameState.dragFromCell) {
+                    gameState.grid[gameState.dragFromCell[0]][gameState.dragFromCell[1]] = null;
+                }
+                checkMerges();
+                generateNextTile();
+                render();
+            }
+            gameState.draggingTile = null;
+            gameState.dragFromCell = null;
+        }
+
+        function checkMerges() {
+            let merged = true;
+            while (merged) {
+                merged = false;
+                for (let i = 0; i < 4; i++) {
+                    for (let j = 0; j < 4; j++) {
+                        if (!gameState.grid[i][j]) continue;
+                        
+                        const current = gameState.grid[i][j];
+                        const neighbors = [[i-1,j], [i+1,j], [i,j-1], [i,j+1]];
+                        
+                        for (const [ni, nj] of neighbors) {
+                            if (ni < 0 || ni >= 4 || nj < 0 || nj >= 4) continue;
+                            const neighbor = gameState.grid[ni][nj];
+                            if (!neighbor) continue;
+                            
+                            if (current.value === neighbor.value) {
+                                gameState.grid[i][j] = null;
+                                gameState.grid[ni][nj] = null;
+                                gameState.score += current.value * 2;
+                                merged = true;
+                            } else if (current.value > neighbor.value && current.value % neighbor.value === 0) {
+                                gameState.grid[i][j] = {
+                                    value: Math.floor(current.value / neighbor.value),
+                                    color: current.color
+                                };
+                                gameState.grid[ni][nj] = null;
+                                gameState.score += current.value;
+                                merged = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function generateNextTile() {
+            if (gameState.upcomingTiles.length < 3) {
+                gameState.upcomingTiles.push(...generateTiles(1));
+            }
+        }
+
+        function renderSlots() {
+            const keepSlot = document.getElementById('keep-slot');
+            keepSlot.innerHTML = gameState.keepTile ? 
+                `<div class="tile-in-slot ${gameState.keepTile.color}">${gameState.keepTile.value}</div>` : '';
+            
+            const upcomingSlot = document.getElementById('upcoming-slot');
+            upcomingSlot.innerHTML = gameState.upcomingTiles.length > 0 ?
+                `<div class="tile-in-slot ${gameState.upcomingTiles[0].color}">${gameState.upcomingTiles[0].value}</div>` : '';
+            
+            document.getElementById('trash-uses').textContent = `Uses: ${gameState.trashUses}`;
+            document.getElementById('trash-btn').disabled = gameState.trashUses === 0;
+        }
+
+        function updateStats() {
+            document.getElementById('score').textContent = gameState.score;
+            document.getElementById('level').textContent = Math.floor(gameState.score / 10) + 1;
+            if (gameState.score > gameState.bestScore) {
+                gameState.bestScore = gameState.score;
+                localStorage.setItem('bestScore', gameState.bestScore);
+            }
+            document.getElementById('best').textContent = gameState.bestScore;
+        }
+
+        function undoMove() {
+            if (gameState.history.length > 0) {
+                gameState.grid = gameState.history.pop();
+                render();
+            }
+        }
+
+        function trashTile() {
+            if (gameState.upcomingTiles.length > 0 && gameState.trashUses > 0) {
+                gameState.upcomingTiles.shift();
+                gameState.upcomingTiles.push(...generateTiles(1));
+                gameState.trashUses--;
+                render();
+            }
+        }
+
+        function restartGame() {
+            if (confirm('Restart game? Your current score will be saved as best if it\'s higher.')) {
+                initGame();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'z' || e.key === 'Z') undoMove();
+            if (e.key === 'r' || e.key === 'R') restartGame();
+        });
+
+        initGame();
     </script>
 </body>
 </html>
